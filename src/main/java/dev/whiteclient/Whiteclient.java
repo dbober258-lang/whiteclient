@@ -4,10 +4,12 @@ import dev.whiteclient.module.Module;
 import dev.whiteclient.module.impl.CoordinatesModule;
 import dev.whiteclient.setting.BoolSetting;
 import dev.whiteclient.setting.Setting;
+import dev.whiteclient.ui.ClickGuiScreen;
 import dev.whiteclient.util.CoordMath;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -17,18 +19,25 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 
+import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.nio.file.Path;
 
 public class Whiteclient implements ModInitializer {
 	public static final String MOD_ID = "whiteclient";
 
 	public static final ClientCore CORE = new ClientCore();
 
+	private static final Path CONFIG_FILE = FabricLoader.getInstance().getConfigDir().resolve("whiteclient.json");
+
 	// This logger is used to write text to the console and the log file.
 	// It is considered best practice to use your mod id as the logger's name.
 	// That way, it's clear which mod wrote info, warnings, and errors.
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+	private boolean rightShiftPressed = false;
 
 	@Override
 	public void onInitialize() {
@@ -37,7 +46,7 @@ public class Whiteclient implements ModInitializer {
 			coordinates.setEnabled(true);
 		}
 
-		// HUD rendering is client-only, so do not touch it on a dedicated server.
+		// Client-only features (HUD, keybinds, ClickGUI) must not load on a dedicated server.
 		if (FabricLoader.getInstance().getEnvironmentType() != EnvType.CLIENT) {
 			return;
 		}
@@ -50,6 +59,20 @@ public class Whiteclient implements ModInitializer {
 			}
 
 			renderCoordinates(guiGraphics, minecraft, player, coordinates);
+		});
+
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			boolean down = GLFW.glfwGetKey(client.getWindow().handle(), GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
+
+			if (down && !rightShiftPressed) {
+				if (client.screen == null) {
+					client.setScreen(new ClickGuiScreen(CORE, CONFIG_FILE));
+				} else if (client.screen instanceof ClickGuiScreen) {
+					client.setScreen(null);
+				}
+			}
+
+			rightShiftPressed = down;
 		});
 
 		LOGGER.info("Hello Fabric world!");
