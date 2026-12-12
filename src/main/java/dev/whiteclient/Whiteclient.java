@@ -17,6 +17,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 import org.lwjgl.glfw.GLFW;
@@ -51,14 +53,21 @@ public class Whiteclient implements ModInitializer {
 			return;
 		}
 
+		Module armorHud = CORE.getModules().getByName("ArmorHUD");
+
 		HudRenderCallback.EVENT.register((guiGraphics, deltaTracker) -> {
 			Minecraft minecraft = Minecraft.getInstance();
 			LocalPlayer player = minecraft.player;
-			if (coordinates == null || !coordinates.isEnabled() || player == null) {
+			if (player == null) {
 				return;
 			}
 
-			renderCoordinates(guiGraphics, minecraft, player, coordinates);
+			if (coordinates != null && coordinates.isEnabled()) {
+				renderCoordinates(guiGraphics, minecraft, player, coordinates);
+			}
+			if (armorHud != null && armorHud.isEnabled()) {
+				renderArmor(guiGraphics, minecraft, player, armorHud);
+			}
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -111,6 +120,34 @@ public class Whiteclient implements ModInitializer {
 			}
 		}
 		return null;
+	}
+
+	private static void renderArmor(GuiGraphics guiGraphics, Minecraft minecraft, LocalPlayer player, Module armorHud) {
+		EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+		BoolSetting durability = findBool(armorHud, "Durability");
+
+		int step = 18;
+		int startX = guiGraphics.guiWidth() / 2 + 91 - slots.length * step;
+		int y = guiGraphics.guiHeight() - 58;
+
+		for (int i = 0; i < slots.length; i++) {
+			ItemStack stack = player.getItemBySlot(slots[i]);
+			if (stack.isEmpty()) {
+				continue;
+			}
+
+			int x = startX + i * step;
+			guiGraphics.renderItem(stack, x, y);
+			guiGraphics.renderItemDecorations(minecraft.font, stack, x, y);
+
+			if (durability != null && durability.getValue() && stack.isDamageableItem()) {
+				int maxDamage = stack.getMaxDamage();
+				if (maxDamage > 0) {
+					int percent = (maxDamage - stack.getDamageValue()) * 100 / maxDamage;
+					guiGraphics.drawString(minecraft.font, percent + "%", x, y - 8, 0xFFFFFFFF);
+				}
+			}
+		}
 	}
 
 	public static Identifier id(String path) {
