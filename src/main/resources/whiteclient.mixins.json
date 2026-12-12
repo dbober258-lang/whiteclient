@@ -5,6 +5,10 @@
 	"mixins": [
 		"ExampleMixin"
 	],
+	"client": [
+		"GameRendererMixin",
+		"ScreenEffectRendererMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},
