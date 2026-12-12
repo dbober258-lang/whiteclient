@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class ScreenEffectRendererMixin {
 
 	@Inject(method = "renderFire", at = @At("HEAD"), cancellable = true)
-	private void whiteclient$cancelFireOverlay(PoseStack poseStack, MultiBufferSource bufferSource, TextureAtlasSprite sprite, CallbackInfo ci) {
+	private static void whiteclient$cancelFireOverlay(PoseStack poseStack, MultiBufferSource bufferSource, TextureAtlasSprite sprite, CallbackInfo ci) {
 		Module noRender = Whiteclient.CORE.getModules().getByName("NoRender");
 		if (noRender == null || !noRender.isEnabled()) {
 			return;
