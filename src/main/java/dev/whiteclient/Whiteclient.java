@@ -63,6 +63,7 @@ public class Whiteclient implements ModInitializer {
 		Module armorHud = CORE.getModules().getByName("ArmorHUD");
 		Module fullbright = CORE.getModules().getByName("Fullbright");
 		Module triggerBot = CORE.getModules().getByName("TriggerBot");
+		Module autoSprint = CORE.getModules().getByName("AutoSprint");
 
 		HudRenderCallback.EVENT.register((guiGraphics, deltaTracker) -> {
 			Minecraft minecraft = Minecraft.getInstance();
@@ -103,6 +104,10 @@ public class Whiteclient implements ModInitializer {
 
 			if (triggerBot != null) {
 				handleTriggerBot(client, triggerBot);
+			}
+
+			if (autoSprint != null) {
+				handleAutoSprint(client, autoSprint);
 			}
 		});
 
@@ -182,6 +187,20 @@ public class Whiteclient implements ModInitializer {
 
 		minecraft.gameMode.attack(minecraft.player, target);
 		minecraft.player.swing(InteractionHand.MAIN_HAND);
+	}
+
+	private static void handleAutoSprint(Minecraft minecraft, Module autoSprint) {
+		if (!autoSprint.isEnabled() || minecraft.screen != null || minecraft.player == null) {
+			return;
+		}
+
+		LocalPlayer player = minecraft.player;
+		if (minecraft.options.keyUp.isDown()
+			&& !player.isShiftKeyDown()
+			&& !player.horizontalCollision
+			&& !player.isUsingItem()) {
+			player.setSprinting(true);
+		}
 	}
 
 	private static void renderArmor(GuiGraphics guiGraphics, Minecraft minecraft, LocalPlayer player, Module armorHud) {
