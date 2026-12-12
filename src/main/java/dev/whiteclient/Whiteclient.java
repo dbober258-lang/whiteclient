@@ -3,6 +3,7 @@ package dev.whiteclient;
 import dev.whiteclient.module.Module;
 import dev.whiteclient.module.impl.CoordinatesModule;
 import dev.whiteclient.setting.BoolSetting;
+import dev.whiteclient.setting.NumberSetting;
 import dev.whiteclient.setting.Setting;
 import dev.whiteclient.ui.ClickGuiScreen;
 import dev.whiteclient.util.CoordMath;
@@ -17,9 +18,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
@@ -58,6 +62,7 @@ public class Whiteclient implements ModInitializer {
 
 		Module armorHud = CORE.getModules().getByName("ArmorHUD");
 		Module fullbright = CORE.getModules().getByName("Fullbright");
+		Module triggerBot = CORE.getModules().getByName("TriggerBot");
 
 		HudRenderCallback.EVENT.register((guiGraphics, deltaTracker) -> {
 			Minecraft minecraft = Minecraft.getInstance();
@@ -94,6 +99,10 @@ public class Whiteclient implements ModInitializer {
 			} else if (fullbrightApplied && client.player != null) {
 				client.player.removeEffect(MobEffects.NIGHT_VISION);
 				fullbrightApplied = false;
+			}
+
+			if (triggerBot != null) {
+				handleTriggerBot(client, triggerBot);
 			}
 		});
 
@@ -133,6 +142,46 @@ public class Whiteclient implements ModInitializer {
 			}
 		}
 		return null;
+	}
+
+	private static NumberSetting findNumber(Module module, String name) {
+		for (Setting setting : module.getSettings()) {
+			if (setting instanceof NumberSetting number && setting.getName().equals(name)) {
+				return number;
+			}
+		}
+		return null;
+	}
+
+	private static void handleTriggerBot(Minecraft minecraft, Module triggerBot) {
+		if (!triggerBot.isEnabled() || minecraft.screen != null || minecraft.player == null || minecraft.gameMode == null) {
+			return;
+		}
+
+		if (!(minecraft.crosshairPickEntity instanceof LivingEntity target) || !target.isAlive() || target == minecraft.player) {
+			return;
+		}
+
+		BoolSetting playersOnly = findBool(triggerBot, "PlayersOnly");
+		if (playersOnly != null && playersOnly.getValue() && !(target instanceof Player)) {
+			return;
+		}
+
+		BoolSetting ignoreFriends = findBool(triggerBot, "IgnoreFriends");
+		if (target instanceof Player playerTarget
+			&& ignoreFriends != null && ignoreFriends.getValue()
+			&& CORE.getFriends().isFriend(playerTarget.getGameProfile().name())) {
+			return;
+		}
+
+		NumberSetting minCooldown = findNumber(triggerBot, "MinCooldown");
+		double required = minCooldown != null ? minCooldown.getValue() : 0.0;
+		if (minecraft.player.getAttackStrengthScale(0.0f) < required) {
+			return;
+		}
+
+		minecraft.gameMode.attack(minecraft.player, target);
+		minecraft.player.swing(InteractionHand.MAIN_HAND);
 	}
 
 	private static void renderArmor(GuiGraphics guiGraphics, Minecraft minecraft, LocalPlayer player, Module armorHud) {
