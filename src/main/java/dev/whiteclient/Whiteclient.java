@@ -17,6 +17,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -40,6 +42,7 @@ public class Whiteclient implements ModInitializer {
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
 	private boolean rightShiftPressed = false;
+	private boolean fullbrightApplied = false;
 
 	@Override
 	public void onInitialize() {
@@ -54,6 +57,7 @@ public class Whiteclient implements ModInitializer {
 		}
 
 		Module armorHud = CORE.getModules().getByName("ArmorHUD");
+		Module fullbright = CORE.getModules().getByName("Fullbright");
 
 		HudRenderCallback.EVENT.register((guiGraphics, deltaTracker) -> {
 			Minecraft minecraft = Minecraft.getInstance();
@@ -82,6 +86,15 @@ public class Whiteclient implements ModInitializer {
 			}
 
 			rightShiftPressed = down;
+
+			boolean fullbrightEnabled = fullbright != null && fullbright.isEnabled();
+			if (fullbrightEnabled && client.player != null) {
+				client.player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 400, 0, false, false, false));
+				fullbrightApplied = true;
+			} else if (fullbrightApplied && client.player != null) {
+				client.player.removeEffect(MobEffects.NIGHT_VISION);
+				fullbrightApplied = false;
+			}
 		});
 
 		LOGGER.info("Hello Fabric world!");
