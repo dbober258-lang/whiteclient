@@ -12,6 +12,7 @@ import dev.whiteclient.util.CoordMath;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
@@ -90,7 +91,11 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		double mouseX = event.x();
+		double mouseY = event.y();
+		int button = event.button();
+
 		for (Column column : buildColumns()) {
 			for (Row row : column.rows()) {
 				if (!row.rect().contains(mouseX, mouseY)) {
@@ -104,7 +109,7 @@ public class ClickGuiScreen extends Screen {
 				return true;
 			}
 		}
-		return super.mouseClicked(mouseX, mouseY, button);
+		return super.mouseClicked(event, doubleClick);
 	}
 
 	private void handleModuleClick(Module module, int button) {
