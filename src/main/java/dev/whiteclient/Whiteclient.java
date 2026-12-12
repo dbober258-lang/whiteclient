@@ -1,14 +1,29 @@
 package dev.whiteclient;
 
-import net.fabricmc.api.ModInitializer;
+import dev.whiteclient.module.Module;
+import dev.whiteclient.module.impl.CoordinatesModule;
+import dev.whiteclient.setting.BoolSetting;
+import dev.whiteclient.setting.Setting;
+import dev.whiteclient.util.CoordMath;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.loader.api.FabricLoader;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.Level;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class Whiteclient implements ModInitializer {
 	public static final String MOD_ID = "whiteclient";
+
+	public static final ClientCore CORE = new ClientCore();
 
 	// This logger is used to write text to the console and the log file.
 	// It is considered best practice to use your mod id as the logger's name.
@@ -17,11 +32,62 @@ public class Whiteclient implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		// This code runs as soon as Minecraft is in a mod-load-ready state.
-		// However, some things (like resources) may still be uninitialized.
-		// Proceed with mild caution.
+		CoordinatesModule coordinates = (CoordinatesModule) CORE.getModules().getByName("Coordinates");
+		if (coordinates != null) {
+			coordinates.setEnabled(true);
+		}
+
+		// HUD rendering is client-only, so do not touch it on a dedicated server.
+		if (FabricLoader.getInstance().getEnvironmentType() != EnvType.CLIENT) {
+			return;
+		}
+
+		HudRenderCallback.EVENT.register((guiGraphics, deltaTracker) -> {
+			Minecraft minecraft = Minecraft.getInstance();
+			LocalPlayer player = minecraft.player;
+			if (coordinates == null || !coordinates.isEnabled() || player == null) {
+				return;
+			}
+
+			renderCoordinates(guiGraphics, minecraft, player, coordinates);
+		});
 
 		LOGGER.info("Hello Fabric world!");
+	}
+
+	private static void renderCoordinates(GuiGraphics guiGraphics, Minecraft minecraft, LocalPlayer player, CoordinatesModule coordinates) {
+		double x = player.getX();
+		double y = player.getY();
+		double z = player.getZ();
+
+		String xyz = "XYZ: "
+			+ CoordMath.format(x) + ", "
+			+ CoordMath.format(y) + ", "
+			+ CoordMath.format(z);
+		guiGraphics.drawString(minecraft.font, xyz, 6, 6, 0xFFFFFFFF);
+
+		BoolSetting nether = findBool(coordinates, "Nether");
+		if (nether == null || !nether.getValue()) {
+			return;
+		}
+
+		boolean inNether = player.level().dimension() == Level.NETHER;
+		double[] converted = inNether
+			? CoordMath.netherToOverworld(x, z)
+			: CoordMath.overworldToNether(x, z);
+		String convertedLine = (inNether ? "Overworld: " : "Nether: ")
+			+ CoordMath.format(converted[0]) + ", "
+			+ CoordMath.format(converted[1]);
+		guiGraphics.drawString(minecraft.font, convertedLine, 6, 16, 0xFFFFFFFF);
+	}
+
+	private static BoolSetting findBool(Module module, String name) {
+		for (Setting setting : module.getSettings()) {
+			if (setting instanceof BoolSetting bool && setting.getName().equals(name)) {
+				return bool;
+			}
+		}
+		return null;
 	}
 
 	public static Identifier id(String path) {
